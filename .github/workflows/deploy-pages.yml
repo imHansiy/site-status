@@ -1,0 +1,42 @@
+name: Deploy to Cloudflare Pages (小号)
+
+# 推送 master 时自动构建并发布到小号(cf-xiaohao)Pages 项目 site-status。
+# 取代原先失效的 Pages Git 集成(小号账号 401 8000011)。
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install deps
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Build (static SPA)
+        run: npm run generate
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          DEPLOYMENT_PLATFORM: auto
+          SITE_TITLE: 'Hansiy 站点监测'
+          SITE_DESCRIPTION: '一个简约的站点监测'
+
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy .output/public --project-name site-status --branch master
